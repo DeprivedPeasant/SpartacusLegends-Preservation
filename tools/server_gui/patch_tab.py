@@ -37,10 +37,11 @@ try:
     import adaptive_patch
     import eboot_source
     import game_detect
+    import i18n
     import patch_installer
     from i18n import N_, tr
 except ImportError:  # Imported as tools.server_gui.patch_tab by tests.
-    from tools import adaptive_patch, eboot_source, game_detect, \
+    from tools import adaptive_patch, eboot_source, game_detect, i18n, \
         patch_installer
     from tools.i18n import N_, tr
 
@@ -516,6 +517,10 @@ class PatchTab(QWidget):
         source = self._manual_elf() or (
             self._game.eboot_path if self._game is not None else None)
         server_base_dir = self.server_base_dir
+        # Play the game in the app's language when the game has it (Spanish).
+        # Otherwise the game's language is left as the player set it.
+        console_language = patch_installer.APP_TO_GAME_LANGUAGE.get(
+            i18n.current())
 
         def work():
             return patch_installer.install_setup(
@@ -523,7 +528,8 @@ class PatchTab(QWidget):
                 eboot=source if adaptive else None,
                 adaptive=adaptive, allow_decrypt=True,
                 allow_unused_folder=allow_unused,
-                title_version=title_version)
+                title_version=title_version,
+                console_language=console_language)
 
         self._set_busy(tr("Installing the setup..."))
         self._start(work, self._on_installed)
@@ -559,6 +565,9 @@ class PatchTab(QWidget):
                     path=result.server_config),
                  tr("PPU cache cleared") if result.cache_cleared
                  else tr("PPU cache was already clear")]
+        if result.console_language is not None:
+            lines.append(tr("Game language set to {language}",
+                            language=tr(result.console_language)))
         if result.adaptive_report is not None:
             lines.append(tr("Generated a patch for {hash} (experimental). "
                             "Report: {path}", hash=result.adaptive_hash,

@@ -42,6 +42,9 @@ Before you start, make sure you have:
 
 > Re-run **Patch setup** anytime you install or remove the `01.06` game update.
 
+> [!TIP]
+> **Play the game in Spanish (or French, Italian, German or Japanese).** The game includes these languages and follows RPCS3's console language. When the app is in Spanish, **Install / repair setup** sets the game to Spanish for you. For another language, or to change it back, set it in the game's own custom configuration (it overrides RPCS3's global settings): in RPCS3, right-click *Spartacus Legends*, choose **Change Custom Configuration**, then under **System** set **Console Language**. There is no Portuguese version of the game text.
+
 ### 3. Start the server and play
 
 1. Open the **Server** page in the app and click **Start server**. Wait until the status reads **Ready** and leave the app open while you play.

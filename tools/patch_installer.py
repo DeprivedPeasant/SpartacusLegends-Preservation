@@ -71,6 +71,9 @@ class InstallResult:
     # False when the game version could not be detected and no version was
     # given: server-config.json is then left exactly as it was.
     server_config_written: bool = True
+    # The game's console language written to its custom configuration, or
+    # None when it was left unchanged.
+    console_language: str | None = None
 
 
 class UnusedRPCS3FolderError(ValueError):
@@ -531,7 +534,8 @@ def install_setup(rpcs3_folder: Path,
                   adaptive: bool = False,
                   allow_decrypt: bool = False,
                   allow_unused_folder: bool = False,
-                  title_version: str | None = None) -> InstallResult:
+                  title_version: str | None = None,
+                  console_language: str | None = None) -> InstallResult:
     """Write the patch, network and server configuration.
 
     Refuses (before reading or writing anything else) a folder that has
@@ -576,6 +580,13 @@ def install_setup(rpcs3_folder: Path,
         "Internet enabled": "Connected",
         "PSN status": "RPCN",
     })
+    if console_language is not None:
+        if console_language not in GAME_CONSOLE_LANGUAGES:
+            raise ValueError(f"unsupported console language {console_language!r}")
+        # The game picks its text from the console language. This custom
+        # configuration overrides RPCS3's global one, so it must be set here.
+        custom_contents = merge_section_settings(
+            custom_contents, "System", {"Language": console_language})
 
     patch_config = root / "config" / "patch_config.yml"
     patch_existing = (patch_config.read_text(encoding="utf-8-sig")
@@ -654,7 +665,8 @@ def install_setup(rpcs3_folder: Path,
                          server_config, title_version, tuple(backups),
                          cache_cleared, adaptive_hash, adaptive_report,
                          server_config_written=server_config_contents
-                         is not None)
+                         is not None,
+                         console_language=console_language)
 
 
 def read_param_sfo(path: Path) -> dict[str, str]:
@@ -785,6 +797,16 @@ def game_version_problem(root: Path) -> str | None:
                   "game.", version=version, supported=supported,
                   title_id=TITLE_ID)
     return None
+
+
+# RPCS3 "System: Language" values for the languages the game's own text
+# tables carry (strings.dat columns: American English, French, Italian,
+# German, Spanish, Japanese). There is no Portuguese game text.
+GAME_CONSOLE_LANGUAGES = (
+    "English (US)", "French", "Italian", "German", "Spanish", "Japanese",
+)
+# The game language that matches each app language, when the game has one.
+APP_TO_GAME_LANGUAGE = {"es": N_("Spanish")}
 
 
 UNUSED_FOLDER_MESSAGE = N_(

@@ -485,4 +485,8 @@ MESSAGES = {
         'el gladiador {gladiator}',
     'title {title}':
         'el título {title}',
+    'Game language set to {language}':
+        'Idioma del juego: {language}',
+    'Spanish':
+        'español',
 }

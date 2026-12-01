@@ -242,6 +242,52 @@ PPU-81471d050c14f4d20b4027686f8b571dafd32394:
             self.assertEqual(result.title_version, "01.00")
             self.assertEqual(read_title_version(result.server_config), "01.00")
 
+    def test_console_language_is_set_only_when_asked(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            root = make_rpcs3_tree(workspace / "RPCS3")
+            custom = (root / "config" / "custom_configs"
+                      / f"config_{TITLE_ID}.yml")
+            custom.write_text(
+                "System:\n  Keyboard Type: English keyboard (US standard)\n"
+                "  Language: French\n  License Area: SCEA\nNet:\n"
+                "  Internet enabled: Disconnected\n", encoding="utf-8")
+            server = workspace / "release"
+
+            # Not asked: a language the player chose stays as it is.
+            result = install_setup(root, server)
+            self.assertIsNone(result.console_language)
+            self.assertIn("  Language: French\n", custom.read_text())
+
+            # Asked (the app is in Spanish): only that key changes.
+            result = install_setup(root, server, console_language="Spanish")
+            text = custom.read_text(encoding="utf-8")
+            self.assertEqual(result.console_language, "Spanish")
+            self.assertIn("  Language: Spanish\n", text)
+            self.assertNotIn("French", text)
+            self.assertIn("  License Area: SCEA\n", text)
+            self.assertIn("  Internet enabled: Connected\n", text)
+            self.assertEqual(text.count("Language:"), 1)
+
+            with self.assertRaises(ValueError):
+                install_setup(root, server, console_language="Klingon")
+
+    def test_new_custom_config_gets_a_system_section_for_the_language(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            root = make_rpcs3_tree(workspace / "RPCS3")
+            result = install_setup(root, workspace / "release",
+                                   console_language="Spanish")
+            text = result.custom_config.read_text(encoding="utf-8")
+            self.assertIn("System:\n  Language: Spanish\n", text)
+
+    def test_only_languages_the_game_has_are_mapped(self):
+        from tools.patch_installer import (APP_TO_GAME_LANGUAGE,
+                                           GAME_CONSOLE_LANGUAGES)
+        self.assertEqual(APP_TO_GAME_LANGUAGE, {"es": "Spanish"})
+        self.assertTrue(set(APP_TO_GAME_LANGUAGE.values())
+                        <= set(GAME_CONSOLE_LANGUAGES))
+
     def test_updated_game_configures_v106_and_backs_up_a_version_switch(self):
         with tempfile.TemporaryDirectory() as temp:
             workspace = Path(temp)
