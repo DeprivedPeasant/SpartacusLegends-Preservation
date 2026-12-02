@@ -307,6 +307,47 @@ PROTO_NAMES = {0x0A: "TicketGranting", 0x0B: "SecureConnection",
                109: "Challenge", 110: "CommunityBossFight"}
 
 
+# 01.06 XML/SP_Levels.psf, one row per level from 1: (cumulative fame needed,
+# gold awarded on reaching that level). Records start at file +0x18, stride
+# 0x28; word 0 is the level, word 1 the fame threshold, word 7 the gold.
+# 01.00's file has the same gold column but different fame thresholds.
+V106_LEVELS = (
+    (0, 0), (50, 1), (150, 1), (450, 2), (850, 2), (1350, 2), (3150, 3),
+    (5250, 3), (7650, 3), (10350, 3), (14350, 4), (19300, 4), (25150, 4),
+    (31900, 4), (39550, 4), (48100, 5), (57550, 5), (67900, 5), (79150, 5),
+    (91300, 5), (104350, 5), (118300, 5), (134050, 5), (151600, 5),
+    (170950, 5), (192100, 5), (215050, 5), (239800, 5), (266350, 5),
+    (294700, 5), (324850, 5), (356800, 5), (390550, 5), (427900, 5),
+    (468850, 5), (513400, 5), (561550, 5), (613300, 5), (668650, 5),
+    (727600, 5), (790150, 5), (856300, 5), (926050, 5), (999400, 5),
+    (1079950, 5), (1167700, 5), (1262650, 5), (1364800, 5), (1474150, 5),
+    (1590700, 5),
+)
+
+
+def v106_level(fame):
+    """The 01.06 level (1-based) for a cumulative fame total."""
+    level = 1
+    for index, (threshold, _gold) in enumerate(V106_LEVELS):
+        if fame >= threshold:
+            level = index + 1
+    return level
+
+
+def v106_level_up_gold(fame_before, fame_after):
+    """Gold for every 01.06 level reached between two fame totals.
+
+    The client grants this itself on a level-up, but only reports it to the
+    server inside the fight result (Shop method 20). Fame the server credits
+    outside a fight - challenge and Daily Login rewards - levels the player
+    up on screen without the gold ever reaching the server, so the next
+    balance push took it away again (user reports, 2026-11-13/12-03).
+    """
+    before, after = v106_level(fame_before), v106_level(fame_after)
+    return sum(V106_LEVELS[level - 1][1]
+               for level in range(before + 1, after + 1))
+
+
 class NotEnoughCurrency(Exception):
     """A Shop debit the server balance cannot cover; nothing was changed."""
 
@@ -497,6 +538,22 @@ class EconomyStore:
         if (gold_cost > 0 and gold < gold_cost) \
                 or (silver_cost > 0 and silver < silver_cost):
             raise NotEnoughCurrency(gold, silver, gold_cost, silver_cost)
+
+    def _credit_level_up_gold(self, fame_before):
+        """Add the client's level-up gold for fame credited outside a fight.
+
+        Only for 01.06, whose level table this is; challenges and Daily
+        Login exist only there. Call with the lock held.
+        """
+        if os.environ.get("SPARTACUS_TITLE_VERSION", "01.00") != "01.06":
+            return 0
+        gold = v106_level_up_gold(fame_before, self.data["fame"])
+        if gold:
+            self.data["gold"] += gold
+            log(f"   *** Level-up outside a fight: fame {fame_before} -> "
+                f"{self.data['fame']} (level {v106_level(fame_before)} -> "
+                f"{v106_level(self.data['fame'])}) credits gold +{gold} ***")
+        return gold
 
     def spend(self, gold_cost, silver_cost):
         """Debit a Shop price (-1 = that currency is not charged)."""
@@ -740,9 +797,11 @@ class EconomyStore:
             if challenge_id in claimed:
                 return False
 
+            fame_before = self.data["fame"]
             self.data["gold"] = max(0, self.data["gold"] + gold)
             self.data["silver"] = max(0, self.data["silver"] + silver)
             self.data["fame"] = max(0, self.data["fame"] + fame)
+            self._credit_level_up_gold(fame_before)
             if item_id and quantity:
                 owned = set(self.data["owned_items"])
                 owned.add(item_id)
@@ -871,10 +930,13 @@ class EconomyStore:
             if not rewards:
                 return []
             owned = set(self.data["owned_items"])
+            fame_before = self.data["fame"]
             for _stage, item_id, quantity, silver, gold, fame in rewards:
                 self.data["gold"] = max(0, self.data["gold"] + gold)
                 self.data["silver"] = max(0, self.data["silver"] + silver)
                 self.data["fame"] = max(0, self.data["fame"] + fame)
+            self._credit_level_up_gold(fame_before)
+            for _stage, item_id, quantity, _silver, _gold, _fame in rewards:
                 if item_id and quantity:
                     owned.add(item_id)
                     added = quantity * CONSUMABLE_STACK_USES.get(item_id, 1)

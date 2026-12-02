@@ -2,6 +2,7 @@ import json
 import struct
 import tempfile
 import unittest
+import unittest.mock
 import datetime
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from tools.prudp_server import (
     V106_CHALLENGE_REWARDS,
     V106_DAILY_CHALLENGE_IDS,
     V106_DAILY_LOGIN_REWARDS,
+    V106_LEVELS,
     encode_qdatetime,
     encode_purchase_result,
     encode_reward_balances,
@@ -237,6 +239,48 @@ class EconomyStoreTests(unittest.TestCase):
         )
         _schedule, current_stage, _ = store.daily_login_info()
         self.assertEqual(current_stage, 6)
+
+    def test_v106_level_table_matches_live_fight_level_ups(self):
+        from tools.prudp_server import v106_level, v106_level_up_gold
+        self.assertEqual(len(V106_LEVELS), 50)
+        self.assertEqual(v106_level(0), 1)
+        self.assertEqual(v106_level(49), 1)
+        self.assertEqual(v106_level(50), 2)
+        self.assertEqual(v106_level(1590700), 50)
+        self.assertEqual(v106_level(10**9), 50)
+        # Gold the client reported in m20 for these fights (user log).
+        for before, after, gold in ((0, 59, 1), (447, 559, 2), (2953, 3225, 3),
+                                    (31878, 32053, 4), (47696, 48170, 5),
+                                    (139, 140, 0)):
+            self.assertEqual(v106_level_up_gold(before, after), gold)
+        # Crossing several levels at once pays each of them.
+        self.assertEqual(v106_level_up_gold(0, 10350), 1+1+2+2+2+3+3+3+3)
+        self.assertEqual(sum(gold for _fame, gold in V106_LEVELS), 215)
+
+    def test_challenge_fame_level_up_credits_the_level_gold_on_01_06(self):
+        # User log: claiming challenge 52 (+2000 fame) at 117405 fame took
+        # the player from level 21 to 22, worth 5 gold, which the client
+        # showed but the server never received.
+        reward = V106_CHALLENGE_REWARDS[52]
+        with unittest.mock.patch.dict(
+                "os.environ", {"SPARTACUS_TITLE_VERSION": "01.06"}):
+            store, path = self.make_store({"gold": 12, "fame": 117405})
+            self.assertTrue(store.claim_challenge_reward(reward, daily=True))
+            self.assertEqual(store.data["fame"], 119405)
+            self.assertEqual(store.data["gold"], 17)
+            # A claim that does not cross a level adds no gold.
+            self.assertTrue(store.claim_challenge_reward(
+                V106_CHALLENGE_REWARDS[1]))
+            self.assertEqual(store.data["gold"], 17)
+        self.assertEqual(EconomyStore(path).data["gold"], 17)
+
+    def test_level_gold_is_not_added_for_01_00(self):
+        with unittest.mock.patch.dict(
+                "os.environ", {"SPARTACUS_TITLE_VERSION": "01.00"}):
+            store, _ = self.make_store({"gold": 12, "fame": 117405})
+            store.claim_challenge_reward(V106_CHALLENGE_REWARDS[52],
+                                         daily=True)
+            self.assertEqual(store.data["gold"], 12)
 
     def test_unaffordable_purchase_is_refused_without_granting(self):
         # User report: item 80005 for 17 gold with 12 gold was granted and
