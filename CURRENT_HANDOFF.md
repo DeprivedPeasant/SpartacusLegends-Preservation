@@ -1,4 +1,38 @@
-# Current AI handoff — v0.7.4 release checkpoint
+# Current AI handoff — v0.7.5 release checkpoint
+
+## v0.7.5 release (2026-12-03)
+
+Released as GitHub release `v0.7.5` from `main` (tag `v0.7.5`). Code commits
+`45ba407` (game language) and `46a37e9` (level-up gold); the README was
+simplified for end users in `dbddcae` (Jake). Evidence is in
+`notes/10-known-issues.md` (local, ignored).
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `SpartacusLegends-Preservation-v0.7.5.zip` (64,762,226 bytes) | `203D72198026E4FB2C2B4AC720A1F3EDD61F888F64375F513B27977CB31D4D50` |
+| `SpartacusLegendsServerGUI.exe` | `9DF66DF737F9EA3D172F3CD780D23748EBFA3B3641F15D2D5294F2454AFD0244` |
+| `SpartacusLegendsServer.exe` | `5D068B5B0905E10FD97EF54A387A6CC20296545F2CDA5B7691E13B16F037D55C` |
+| `SpartacusLegendsPatchInstaller.exe` | `54943965E2A76A74E6A79E8BE4D16C1B434FFBE60A16A08B96BDCCCF27771755` |
+
+- **Level-up gold from challenge fame (01.06).** The client grants the
+  level's gold on screen but reports it only inside the fight result (Shop
+  m20). Fame credited by the server outside a fight (challenge claims) levelled
+  players up without the gold, and the next balance push removed it. The
+  server now adds `v106_level_up_gold()` for every level crossed; the table
+  `V106_LEVELS` is 01.06 `XML/SP_Levels.psf` (records at +0x18, stride 0x28:
+  word 0 level, word 1 cumulative fame, word 7 gold). Live-tested: level
+  24 -> 25 from goal 52 credited +5 and the gold could be spent. This was
+  also the source of the v0.7.4 report's 12 -> 17 gold divergence.
+- **Game language.** The USA release carries English, French, Italian,
+  German, Spanish and Japanese text and follows RPCS3's console language,
+  which the game's custom config overrides. With the app in Spanish,
+  Install / repair setup writes `System: Language: Spanish` there
+  (`APP_TO_GAME_LANGUAGE`); other app languages leave it alone. Jake
+  confirmed Spanish works when set in the custom config; the automatic
+  write itself is not live-tested.
+- 01.00 vs 01.06 level data: the gold per level is identical; only the fame
+  thresholds changed (01.06 cheaper to level 15, dearer after).
+- `set_balances` refuses fame on its own; use `set_fame`.
 
 ## v0.7.4 release (2026-11-14)
 
