@@ -27,9 +27,8 @@ simplified for end users in `dbddcae` (Jake). Evidence is in
   German, Spanish and Japanese text and follows RPCS3's console language,
   which the game's custom config overrides. With the app in Spanish,
   Install / repair setup writes `System: Language: Spanish` there
-  (`APP_TO_GAME_LANGUAGE`); other app languages leave it alone. Jake
-  confirmed Spanish works when set in the custom config; the automatic
-  write itself is not live-tested.
+  (`APP_TO_GAME_LANGUAGE`); other app languages leave it alone. Live-tested
+  by Jake on the v0.7.5 build: the installer sets the game to Spanish.
 - 01.00 vs 01.06 level data: the gold per level is identical; only the fame
   thresholds changed (01.06 cheaper to level 15, dearer after).
 - `set_balances` refuses fame on its own; use `set_fame`.
